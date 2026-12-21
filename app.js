@@ -72,9 +72,27 @@ for(const r of (typeof REGULER!=='undefined'?REGULER:[])){
   for(const w of r.warna)P.push({id:'reg-'+slug(r.id||r.nama)+'-'+slug(w.kode||w.nama),r:true,c:'R',s,w,k,l:r.lite?'lt':'rg',
     d:{nama:r.nama,harga:r.harga,bahan:r.bahan,detail:r.detail||''},nama:r.nama,img:w.foto||tmp(r.nama,w),sc:'',min:Math.min(...r.harga.map(h=>h[1]))});
 }
+// Ready di Gudang: seluruh produk Gudang Online Nibras yang ada stoknya (gudang.js). Harga = harga tag.
+if(typeof GUDANG!=='undefined'&&GUDANG&&GUDANG.p){
+  const GIMG='https://nibras-web.sgp1.digitaloceanspaces.com/gudang-online-nibras-web/products/';
+  const tc=t=>String(t).toLowerCase().replace(/(^|[\s(-])(\S)/g,(m,x,y)=>x+y.toUpperCase());
+  const SZ=['XXS','XS','S','M','L','XL','XXL','3XL','4XL','5XL'];
+  const rank=s=>{const i=SZ.indexOf(s);if(i>=0)return i;const m=s.match(/^([LP])(\d+)(\+?)$/);if(m)return 20+(+m[2])*2+(m[3]?1:0);return 90};
+  const KMAP={gamis:'r-gamis',koko:'r-koko',hijab:'r-hijab',anak:'r-anak',atasan:'r-atasan',bawahan:'r-atasan',ibadah:'r-ibadah',aksesoris:'r-lain',sarimbit:'r-couple',lain:'r-lain'};
+  for(const [pid,g] of Object.entries(GUDANG.p)){
+    const k=KREG.find(x=>x.id===(KMAP[g.k]||'r-lain'))||KREG[KREG.length-1];if(!k)continue;
+    const s={nama:'GDG-'+pid,koleksi:'Ready di Gudang · dikirim dari gudang'};
+    for(const [wn,w] of Object.entries(g.w)){if(!w.f)continue;
+      const hs=Object.entries(w.s).sort((x,y)=>rank(x[0])-rank(y[0]));const harga=hs.map(([u,v])=>[u,v[1]]);if(!harga.length)continue;
+      const wo={nama:wn==='-'?'Satu warna':tc(wn),kode:wn,hex:'#9c8f95'};
+      P.push({id:'gdg-'+pid.toLowerCase()+'-'+slug(wn),r:true,gd:true,gs:Object.fromEntries(hs.map(([u,v])=>[u,v[0]])),c:'G',s,w:wo,k,l:'gd',
+        d:{nama:tc(g.n),harga,bahan:g.b||'',detail:''},nama:tc(g.n),img:GIMG+pid+'/'+encodeURIComponent(w.f),sc:'',min:Math.min(...harga.map(h=>h[1]))});
+    }
+  }
+}
 const byId=Object.fromEntries(P.map(p=>[p.id,p]));
 const same=p=>P.filter(x=>x.s===p.s&&x.c===p.c&&(x===p||tampil(x)));
-const badge=p=>p.r?(p.l==='lt'?'<span class="badge lt">LITE</span>':'<span class="badge rg">REGULER</span>'):p.l==='pr'?'<span class="badge pr">PRIVE</span>':'<span class="badge es">ESSENTIALS</span>';
+const badge=p=>p.gd?'<span class="badge gd">GUDANG</span>':p.r?(p.l==='lt'?'<span class="badge lt">LITE</span>':'<span class="badge rg">REGULER</span>'):p.l==='pr'?'<span class="badge pr">PRIVE</span>':'<span class="badge es">ESSENTIALS</span>';
 const ph=(p,extra='')=>`<div class="ph" style="--c:${p.w.hex}" data-t="${esc(p.nama+' · '+p.w.nama)}"><img src="${esc(p.img)}" alt="${esc(p.nama+' '+p.w.nama)}" loading="lazy">${extra}</div>`;
 const dots=p=>{const o=same(p);return `<div class="dots">${o.length>1?o.map(x=>`<button data-cs="${x.id}" aria-label="Warna ${esc(x.w.nama)}" aria-pressed="${x===p}"><i style="background:${x.w.hex}"></i></button>`).join(''):`<i class="one" style="background:${p.w.hex}"></i>`}<span>${esc(p.w.nama)}</span></div>`};
 const card=p=>`<div class="card"><button class="hit" data-id="${p.id}">${ph(p,`${ada(p)?'':'<span class="habis">Stok habis</span>'}<span class="price">${p.min?(pct()?`<s>${rk(p.min)}</s> `:'')+rk(net(p.min)):'Set keluarga'}</span>`+(pct()?`<span class="off">-${pct()}%</span>`:'')+badge(p))}<h3>${esc(p.nama)}</h3></button>${dots(p)}</div>`;
@@ -86,14 +104,14 @@ if(!TOKO[ti])ti=0;
 const STK=typeof STOK!=='undefined'&&STOK&&STOK.toko&&Object.keys(STOK.toko).length?STOK:null;
 const HABIS_TAMPIL=typeof STOK_TAMPIL_HABIS!=='undefined'&&STOK_TAMPIL_HABIS;
 const perToko=(p,u)=>TOKO.map(t=>[t,(STK.toko[t.kode]||{})[p.id+'|'+u]||0]).filter(x=>x[1]>0); // [[toko, qty]]
-const sisa=(p,u)=>!STK||(p.r&&!STK.reguler)?99:perToko(p,u).reduce((a,x)=>a+x[1],0);
+const sisa=(p,u)=>p.gd?(p.gs[u]||0):!STK||(p.r&&!STK.reguler)?99:perToko(p,u).reduce((a,x)=>a+x[1],0);
 const famOf=p=>P.filter(x=>x.s===p.s&&x.w===p.w&&x.k.kode&&(!p.d.isi||p.d.isi.includes(x.k.kode)));
-const ada=p=>!STK||(p.r&&!STK.reguler)||(p.k.kode?(p.d.harga||[]).some(h=>sisa(p,h[0])>0):famOf(p).some(ada));
+const ada=p=>p.gd?Object.values(p.gs).some(n=>n>0):!STK||(p.r&&!STK.reguler)||(p.k.kode?(p.d.harga||[]).some(h=>sisa(p,h[0])>0):famOf(p).some(ada));
 const tampil=p=>HABIS_TAMPIL||ada(p);
 const tn=t=>t.nama.replace(MERK,'').trim();
 const tgl=s=>{try{return new Date(s).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})}catch(e){return ''}};
 // Toko yang punya stok: untuk satu ukuran, atau untuk produk (semua ukuran / anggota keluarga)
-const readyDi=(p,u)=>{if(!STK||(p.r&&!STK.reguler))return '';const m=new Map;
+const readyDi=(p,u)=>{if(p.gd)return 'Gudang Online Nibras'+(u?' '+(p.gs[u]||0)+' pcs':'')+' · dikirim dari gudang';if(!STK||(p.r&&!STK.reguler))return '';const m=new Map;
   for(const x of p.k.kode?[p]:famOf(p))for(const h of (u?[[u]]:x.d.harga||[]))for(const [t,n] of perToko(x,h[0]))m.set(t,(m.get(t)||0)+n);
   return [...m].map(([t,n])=>u?tn(t)+' '+n+' pcs':tn(t)).join(' · ')};
 const tel=w=>'+'+w.slice(0,2)+' '+w.slice(2,5)+'-'+w.slice(5,9)+'-'+w.slice(9);
@@ -164,12 +182,14 @@ $('stats').innerHTML=[[SERIES.length,'series'],[grp(PR).length,'produk'],[rk(Mat
 /* ---------- Daftar produk ---------- */
 const cats=[{id:'semua',nama:'Semua'},...KATEGORI];
 const catsR=[{id:'reguler',nama:'Semua'},{id:'r-lite',nama:'Lite · Hemat'},...KREG];
+const catsG=[{id:'gudang',nama:'Semua'},...KREG.map(k=>({...k,id:'g'+k.id.slice(1)}))];
 let cur='semua',curS='',q='',mode='rayya';
 
 const toList=()=>$('nav').scrollIntoView({behavior:'smooth'});
 function render(){
   document.body.dataset.mode=mode;$('mode').querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
   if(mode==='reguler')return renderR();
+  if(mode==='gudang')return renderG();
   const G=q?(ps=>ps):grp; // saat mencari: tampilkan semua varian warna
   const ok=p=>!p.r&&(tampil(p)||(curS&&p.s.nama===curS))&&(!curS||p.s.nama===curS)&&(!q||(p.nama+' '+p.w.nama+' '+(p.l==='pr'?'prive':'essentials')).toLowerCase().includes(q));
   $('stories').innerHTML=[['','Semua',fam[0]],...SERIES.map(s=>[s.nama,cap(s.nama),fam.find(p=>p.s===s)])].map(([v,n,p])=>`<button class="st" data-s="${esc(v)}" aria-pressed="${v===curS}"><span class="ring"><div>${p?`<img src="${esc(p.img)}" alt="" loading="lazy">`:''}</div></span>${esc(n)}</button>`).join('');
@@ -185,13 +205,24 @@ function render(){
 }
 
 function renderR(){
-  const ok=p=>p.r&&tampil(p)&&(!q||(p.nama+' '+p.w.nama+' '+p.k.nama+(p.l==='lt'?' lite hemat':'')).toLowerCase().includes(q));
+  const ok=p=>p.r&&!p.gd&&tampil(p)&&(!q||(p.nama+' '+p.w.nama+' '+p.k.nama+(p.l==='lt'?' lite hemat':'')).toLowerCase().includes(q));
   const inC=(p,c)=>c.id==='reguler'||(c.id==='r-lite'?p.l==='lt':p.k.id===c.id);
   $('stories').innerHTML='';
   $('chips').innerHTML=catsR.map(c=>{const n=(q?(ps=>ps):grp)(P.filter(p=>ok(p)&&inC(p,c))).length;return n||c.id==='reguler'||c.id===cur?`<a class="chip" href="#${c.id}" aria-current="${c.id===cur}">${esc(c.nama)} <small>${n}</small></a>`:''}).join('');
   const c=catsR.find(x=>x.id===cur)||catsR[0];
   const ps=(q?(ps=>ps):grp)(P.filter(p=>ok(p)&&inC(p,c))).sort((a,b)=>a.min-b.min);
   $('list').innerHTML=`<div class="rban"><div><span class="badge lt">REGULER</span><h2>Belanja harian, <em>harga bersahabat</em></h2><p>Gamis, koko, hijab dan baju anak, termasuk seri Lite. Urut dari harga termurah.</p></div><small>${STK&&STK.reguler?'Stok gabungan semua toko · update '+esc(tgl(STK.diperbarui)):'Produk di bawah masih contoh. Data asli toko menyusul.'}</small></div>`+(ps.length?`<div class="grid">${ps.map(card).join('')}</div>`:'<p class="empty">Produk tidak ditemukan. Coba kata lain atau pilih Semua.</p>');
+}
+
+function renderG(){
+  const ok=p=>p.gd&&ada(p)&&(!q||(p.nama+' '+p.w.nama+' '+p.k.nama).toLowerCase().includes(q));
+  const inC=(p,c)=>c.id==='gudang'||'g'+p.k.id.slice(1)===c.id;
+  const G=q?(ps=>ps):grp;
+  $('stories').innerHTML='';
+  $('chips').innerHTML=catsG.map(c=>{const n=G(P.filter(p=>ok(p)&&inC(p,c))).length;return n||c.id==='gudang'||c.id===cur?`<a class="chip" href="#${c.id}" aria-current="${c.id===cur}">${esc(c.nama)} <small>${n}</small></a>`:''}).join('');
+  const c=catsG.find(x=>x.id===cur)||catsG[0];
+  const ps=G(P.filter(p=>ok(p)&&inC(p,c))).sort((a,b)=>a.nama.localeCompare(b.nama));
+  $('list').innerHTML=`<div class="rban"><div><span class="badge gd">GUDANG</span><h2>Ready di <em>gudang Nibras</em></h2><p>Semua produk yang stoknya ada di Gudang Online Nibras. Pesan lewat toko, barang dikirim dari gudang.</p></div><small>${GUDANG&&GUDANG.diambil?'Stok gudang · update '+esc(tgl(GUDANG.diambil)):''}</small></div>`+(ps.length?`<div class="grid">${ps.map(card).join('')}</div>`:'<p class="empty">Produk tidak ditemukan. Coba kata lain atau pilih Semua.</p>');
 }
 
 /* ---------- Detail produk ---------- */
@@ -203,12 +234,12 @@ function open(p){
   const st=ds={key,n:keep?.n||1,sel:keep?.sel&&sizes.find(h=>h[0]===keep.sel[0]&&sisa(p,h[0])>0)||null,
     fam:set.map(x=>{const o=keep?.fam.find(f=>f.c===x.c),h=o?.sel&&(x.d.harga||[]).find(h=>h[0]===o.sel[0]&&sisa(x,h[0])>0);return{x,c:x.c,sel:h||null,n:h?o.n:0}})};
   const scs=[...new Set((set.length?set:[p]).map(x=>x.sc).filter(Boolean))];
-  const szb=(hs,on,x)=>hs.map((h,j)=>{const n=sisa(x,h[0]);return `<button data-j="${j}" aria-pressed="${h===on&&n>0}"${n>0?'':' disabled title="Habis"'}>${esc(h[0])}${!STK||(x.r&&!STK.reguler)?'':n<=0?'<small>habis</small>':`<small>stok ${n}</small>`}</button>`}).join('');
+  const szb=(hs,on,x)=>hs.map((h,j)=>{const n=sisa(x,h[0]);return `<button data-j="${j}" aria-pressed="${h===on&&n>0}"${n>0?'':' disabled title="Habis"'}>${esc(h[0])}${!x.gd&&(!STK||(x.r&&!STK.reguler))?'':n<=0?'<small>habis</small>':`<small>stok ${n}</small>`}</button>`}).join('');
   const famRow=(f,i)=>{const x=f.x;return `<div class="fr"><button class="hit" data-id="${x.id}" aria-label="Lihat ${esc(x.nama)}">${ph(x)}</button><div><h4>${esc(x.d.nama||x.k.nama)}${ROLE[x.k.kode]?` <small>· ${ROLE[x.k.kode]}</small>`:''}</h4><div class="sz" data-f="${i}">${szb(x.d.harga||[],f.sel,x)}</div><div class="frb"><span class="qty"><button data-fq="${i}" data-d="-1" aria-label="Kurangi">−</button><b id="fn${i}">${f.n}</b><button data-fq="${i}" data-d="1" aria-label="Tambah">+</button></span><span class="mu b" id="fp${i}"></span></div><div class="frr" id="fr${i}"></div></div></div>`};
   $('dlg').innerHTML=`<button class="x" aria-label="Tutup" id="cls">×</button><div class="dt">${ph(p)}<div class="info">
     <div><div class="lbl">${badge(p)} ${p.r?esc(p.k.nama)+' · '+esc(p.s.koleksi):esc(cap(p.s.nama))+' · '+esc(p.s.koleksi)}</div><h2>${(n=>{const w=n.split(" ");return w.length>1?esc(w.slice(0,-1).join(" "))+" <em>"+esc(w.at(-1))+"</em>":"<em>"+esc(n)+"</em>"})(p.d.nama||p.k.nama)}</h2></div>
     ${p.min?`<div class="big">${was(p.min)}<span id="harga">${(sizes.some(h=>h[1]!==p.min)?'Mulai ':'')+rp(net(p.min))}</span></div>${mbr()}`:''}
-    ${STK&&(!p.r||STK.reguler)?`<div class="stk${ada(p)?'':' no'}" id="stk">${ada(p)?'Ready di '+esc(readyDi(p)):'Stok sedang habis. Chat toko untuk pesan.'}</div>`:''}
+    ${p.gd||STK&&(!p.r||STK.reguler)?`<div class="stk${ada(p)?'':' no'}" id="stk">${ada(p)?'Ready di '+esc(readyDi(p)):'Stok sedang habis. Chat toko untuk pesan.'}</div>`:''}
     <div><div class="lbl">Warna · ${esc(p.w.nama)}</div><div class="sw">${same(p).map(x=>`<button data-sw="${x.id}" aria-pressed="${x===p}"><i style="background:${x.w.hex}"></i>${esc(x.w.nama)}</button>`).join('')}</div></div>
     ${set.length?`<div><div class="lbl">Pilih ukuran tiap anggota keluarga. Yang tidak dipilih tidak ikut dipesan.</div><div class="fam">${st.fam.map(famRow).join('')}</div></div>${mbr()}<div class="tot"><span>Total sekeluarga</span><b id="tot">Rp0</b></div>`
       :sizes.length?`<div><div class="lbl">Pilih ukuran</div><div class="sz" id="sz">${szb(sizes,st.sel,p)}</div></div><div><div class="lbl">Jumlah</div><span class="qty"><button data-n="-1" aria-label="Kurangi">−</button><b id="n0">1</b><button data-n="1" aria-label="Tambah">+</button></span></div>`:''}
@@ -290,7 +321,8 @@ document.addEventListener('click',e=>{
 document.addEventListener('error',e=>{if(e.target.tagName!=='IMG')return;const d=e.target.closest('details');if(d)e.target.remove();else e.target.parentNode.classList.add('nf')},true);
 $('stories').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;location.hash=b.dataset.s?'seri-'+b.dataset.s.toLowerCase():'semua';toList()});
 if(!P.some(p=>p.r))$('mode').parentNode.hidden=true;
-$('mode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;location.hash=b.dataset.m==='reguler'?'reguler':'semua';$('mode').scrollIntoView({behavior:'smooth'})});
+{const gb=$('mode').querySelector('[data-m=gudang]');if(gb)gb.hidden=!P.some(p=>p.gd);const rb=$('mode').querySelector('[data-m=reguler]');if(rb)rb.hidden=!P.some(p=>p.r&&!p.gd)}
+$('mode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;location.hash=b.dataset.m==='reguler'?'reguler':b.dataset.m==='gudang'?'gudang':'semua';$('mode').scrollIntoView({behavior:'smooth'})});
 $('q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();render()});
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter')toList()});
 $('qgo').addEventListener('click',e=>{e.preventDefault();toList()});
@@ -301,8 +333,9 @@ function route(){
   if(h==='toko'){if($('dlg').open)$('dlg').close();return}
   const sr=SERIES.find(s=>'seri-'+s.nama.toLowerCase()===h);
   if(catsR.some(c=>c.id===h)){mode='reguler';cur=h;curS=''}
+  else if(catsG.some(c=>c.id===h)){mode='gudang';cur=h;curS=''}
   else if(sr){mode='rayya';curS=sr.nama;cur='semua'}
-  else if(h==='semua'||!cats.some(c=>c.id===h)){if(h==='semua'||!h)mode='rayya';curS='';cur=mode==='reguler'?'reguler':'semua'}
+  else if(h==='semua'||!cats.some(c=>c.id===h)){if(h==='semua'||!h)mode='rayya';curS='';cur=mode==='reguler'?'reguler':mode==='gudang'?'gudang':'semua'}
   else{mode='rayya';cur=h}
   if($('dlg').open)$('dlg').close();
   render();

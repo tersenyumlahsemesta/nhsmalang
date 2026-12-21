@@ -33,3 +33,14 @@ BARANG REGULER (selain series Rayya 2027)
   "perlu dicek": ketuk foto yang paling pas. Pilihan ikut tersimpan saat Terbitkan.
 - Barang yang tidak ada halamannya di GON (biasanya produk lama yang sudah tidak dijual gudang) tidak tampil.
 - gon.js = salinan data foto GON (21 Des 2026). Kalau ada produk baru di GON, data ini perlu diperbarui.
+
+== PANEL "READY GUDANG" (produk Gudang Online Nibras) ==
+- Tombol ketiga di halaman depan: "Ready Gudang". Isinya produk GON yang ready
+  dan punya foto (483 produk, data diambil 21 Desember 2026).
+- Harga yang tampil = harga tag (price tag) GON, tanpa diskon sale GON.
+  Promo launching toko (10% + member 5%) tetap ikut berlaku seperti produk lain.
+- Stok yang tampil = stok gudang online saat data diambil (bukan stok toko).
+- Data ada di file gudang.js. Untuk memperbarui, minta Claude ambil ulang data
+  GON, lalu ganti file gudang.js di GitHub.
+- Sebagian warna yang foto GON-nya tidak diberi nama warna, fotonya ditebak
+  berurutan. Kalau ada yang salah, kabari nama produk + warnanya.

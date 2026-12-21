@@ -28,7 +28,7 @@ select,input[type=text],input[type=password]{width:100%;min-height:46px;border:1
 label.f{display:block;margin:10px 0 4px;font-weight:600;font-size:14px}
 details summary{cursor:pointer;font-weight:600}
 ul{margin:6px 0;padding-left:20px}li{font-size:14px}
-#msg{font-weight:600}#msg.err{color:var(--err)}#msg.ok{color:var(--ok)}
+#msg{font-weight:600}.fr2{border-top:1px solid var(--line);padding:10px 0}.strip{display:flex;gap:6px;overflow-x:auto}.strip button{flex:none;border:3px solid transparent;border-radius:12px;padding:0;background:none;cursor:pointer}.strip button[aria-pressed=true]{border-color:var(--acc)}.strip img{width:84px;height:105px;object-fit:cover;border-radius:9px;display:block;background:#eee}#msg.err{color:var(--err)}#msg.ok{color:var(--ok)}
 </style>
 </head>
 <body>
@@ -46,7 +46,10 @@ ul{margin:6px 0;padding-left:20px}li{font-size:14px}
 <h2>2. Cek hasil</h2>
 <div id="hasil" class="box mu">Belum ada file.</div>
 
-<h2>3. Terbitkan</h2>
+<h2>3. Foto barang reguler</h2>
+<div class="box" id="fotoBox"><p class="mu">Foto barang reguler diambil dari Gudang Online Nibras. Kalau nama file foto GON memuat nama warnanya, foto dipilih otomatis. Yang tidak ada fotonya per warna ditandai <b>perlu dicek</b>: ketuk foto yang paling pas untuk warna itu. Pilihan disimpan dan dipakai lagi di update berikutnya.</p><div id="fotoSum"></div><div id="fotoList"></div><button class="btn ol" id="fotoMore" hidden>Tampilkan lagi</button></div>
+
+<h2>4. Terbitkan</h2>
 <div class="box">
   <button class="btn acc" id="pub" disabled>Terbitkan ke katalog</button>
   <button class="btn ol" id="dl" disabled>Unduh stok.js</button>
@@ -63,6 +66,7 @@ ul{margin:6px 0;padding-left:20px}li{font-size:14px}
 <script src="../data.js"></script>
 <script src="../data2.js"></script>
 <script src="../stok.js"></script>
+<script src="../gon.js"></script>
 <script src="xlsx.min.js"></script>
 <script src="stokparse.js"></script>
 <script>
@@ -95,7 +99,7 @@ $('file').addEventListener('change',async e=>{
       const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
       const aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
       const rows=StokParse.barisDariSheet(aoa);
-      const r=StokParse.bacaStok(rows,SERIES);
+      const r=StokParse.bacaStok(rows,SERIES,typeof GON!=='undefined'?GON:null);
       let k=tebak(f.name);
       if(!k){k=prompt('File "'+f.name+'" untuk toko mana? Ketik kodenya: '+TOKO.map(t=>t.kode+' = '+nm(t)).join(', '),'')||'';k=k.trim().toUpperCase()}
       if(!TOKO.some(t=>t.kode===k)){msg('File '+f.name+' dilewati: toko tidak dikenali.','err');continue}
@@ -106,25 +110,61 @@ $('file').addEventListener('change',async e=>{
 });
 
 function show(){
-  now();
+  now();fotoShow();
   const ks=Object.keys(baru);
   $('pub').disabled=$('dl').disabled=!ks.length;
   if(!ks.length){$('hasil').innerHTML='Belum ada file.';return}
   $('hasil').className='box';
   $('hasil').innerHTML=ks.map(k=>{const b=baru[k],r=b.rep,t=TOKO.find(t=>t.kode===k);
-    const prod=new Set(Object.keys(r.stok).map(x=>x.split('|')[0])).size;
+    const prod=new Set(Object.keys(r.stok).filter(x=>!x.startsWith('reg-')).map(x=>x.split('|')[0])).size;
     const tf=Object.entries(r.tanpaFoto),tc=Object.entries(r.tidakCocok);
     return `<p><b>${esc(nm(t))}</b> <span class="mu">· ${esc(b.file)}</span></p>
     <ul><li><b>${prod}</b> produk katalog ada stok (${r.qty} pcs, ${r.cocok} baris)</li>
-    <li>${r.bukanKatalog} baris lain bukan series katalog (reguler, hijab, dll), tidak ditampilkan</li>
+    <li><b>${Object.keys(r.reguler||{}).length}</b> produk reguler cocok dengan GON (${r.regQty} pcs, ${r.regCocok} baris)</li><li>${r.bukanKatalog} baris tidak ditemukan di GON, tidak ditampilkan${Object.keys(r.tanpaGon||{}).length?`<details><summary class="mu">lihat</summary><ul>${Object.entries(r.tanpaGon).sort((x,y)=>y[1]-x[1]).slice(0,40).map(([n,q])=>`<li>${esc(n)}… (${q} pcs)</li>`).join('')}</ul></details>`:''}</li>
     ${tf.length?`<li style="color:#8a5a1f"><b>${tf.length}</b> ada stok tapi belum ada foto di katalog:<ul>${tf.map(([n,q])=>`<li>${esc(n)} (${q} pcs)</li>`).join('')}</ul></li>`:''}
     ${tc.length?`<li style="color:var(--err)"><b>${tc.length}</b> nama tidak dikenali, cek penulisan di NiPOS:<ul>${tc.slice(0,30).map(([n,q])=>`<li>${esc(n)} (${q} pcs)</li>`).join('')}</ul></li>`:''}
     </ul>`}).join('');
 }
 
+/* ---------- Foto reguler ---------- */
+const GIMG='https://nibras-web.sgp1.digitaloceanspaces.com/gudang-online-nibras-web/products/';
+const pilih={...(lama.pilih||{})}; // 'PID|WARNA' -> file, dipilih manual
+const nk=s=>String(s).toUpperCase().replace(/[^A-Z0-9]/g,'');
+const nomor=f=>{const m=f.match(/-(\d+)\.\w+$/);return m?+m[1]:-1};
+function regGabung(){const R=JSON.parse(JSON.stringify(lama.reguler||{}));
+  for(const k in baru)for(const [pid,g] of Object.entries(baru[k].rep.reguler||{})){const t=R[pid]||(R[pid]={n:g.n,w:{}});t.n=g.n;for(const [w,h] of Object.entries(g.w))t.w[w]={...(t.w[w]||{}),...h}}
+  for(const pid in R){const g=typeof GON!=='undefined'&&GON[pid];if(g){if(g.b)R[pid].b=g.b;if(g.k)R[pid].k=g.k}}
+  return R}
+function fotoAuto(pid,w){const g=typeof GON!=='undefined'&&GON[pid];if(!g||!g.f||!g.f.length)return {f:'',ragu:false,ada:false};
+  const k=nk(w),hit=k.length>=3&&g.f.find(f=>nk(decodeURIComponent(f).replace(/\.\w+$/,'')).endsWith(k));
+  if(hit)return {f:hit,ragu:false,ada:true};
+  const s=g.f.slice().sort((x,y)=>nomor(x)-nomor(y));return {f:s[0],ragu:true,ada:true}}
+// Warna yang fotonya tidak bernama warna dibagi ke foto berbeda (urut nomor), supaya ganti warna = ganti foto
+function fotoRagu(pid,g){const G=typeof GON!=='undefined'&&GON[pid];if(!G||!G.f)return {};
+  const dipakai=new Set(Object.keys(g.w).map(w=>fotoAuto(pid,w)).filter(a=>a.ada&&!a.ragu).map(a=>a.f));
+  const sisa=G.f.slice().sort((x,y)=>nomor(x)-nomor(y)).filter(f=>!dipakai.has(f)&&nomor(f)>=0);const o={};let i=0;
+  for(const w of Object.keys(g.w).sort()){const a=fotoAuto(pid,w);if(a.ada&&a.ragu){o[w]=sisa.length?sisa[i%sisa.length]:a.f;i++}}return o}
+function fotoSemua(R){const F={};for(const [pid,g] of Object.entries(R)){const rg=fotoRagu(pid,g);for(const w in g.w){const key=pid+'|'+w,a=fotoAuto(pid,w);const f=pilih[key]&&GON[pid]&&GON[pid].f.includes(pilih[key])?pilih[key]:(rg[w]||a.f);if(f)F[key]=f}}return F}
+let fotoN=20;
+function fotoShow(){
+  if(typeof GON==='undefined'){$('fotoSum').innerHTML='<p class="mu">Data foto GON (gon.js) belum ada.</p>';return}
+  const R=regGabung(),list=[];let auto=0,tanpa=0;
+  for(const [pid,g] of Object.entries(R))for(const w in g.w){const a=fotoAuto(pid,w);if(!a.ada){tanpa++;continue}if(a.ragu)list.push([pid,w,g.n]);else auto++}
+  const sudah=list.filter(([p,w])=>pilih[p+'|'+w]).length;
+  $('fotoSum').innerHTML=`<ul><li><b>${auto}</b> warna fotonya cocok otomatis</li><li><b>${list.length}</b> warna perlu dicek (${sudah} sudah dipilih). Kalau tidak dipilih, tiap warna diberi foto berbeda sesuai urutan foto di GON (belum tentu tepat).</li><li>${tanpa} warna tidak punya foto di GON, tidak ditampilkan</li></ul>`;
+  $('fotoList').innerHTML=list.slice(0,fotoN).map(([pid,w,n])=>{const key=pid+'|'+w,cur=pilih[key]||fotoRagu(pid,R[pid])[w]||fotoAuto(pid,w).f;
+    return `<div class="fr2"><p><b>${esc(n)}</b> · ${esc(w)} ${pilih[key]?'<span class="tag ok">dipilih</span>':'<span class="tag old">perlu dicek</span>'}</p><div class="strip">${GON[pid].f.slice().sort((x,y)=>nomor(x)-nomor(y)).map(f=>`<button data-k="${esc(key)}" data-f="${esc(f)}" aria-pressed="${f===cur}"><img loading="lazy" src="${GIMG+pid+'/'+encodeURIComponent(f)}" alt=""></button>`).join('')}</div></div>`}).join('');
+  $('fotoMore').hidden=list.length<=fotoN;
+}
+$('fotoList').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;pilih[b.dataset.k]=b.dataset.f;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));const t=b.closest('.fr2').querySelector('.tag');t.className='tag ok';t.textContent='dipilih';$('pub').disabled=$('dl').disabled=false});
+$('fotoMore').onclick=()=>{fotoN+=20;fotoShow()};
+
+
+
 function isi(){
   const toko={...lama.toko};for(const k in baru)toko[k]=baru[k].stok;
-  return StokParse.tulisStokJs(toko,new Date().toISOString());
+  const R=regGabung();
+  return StokParse.tulisStokJs(toko,new Date().toISOString(),R,fotoSemua(R)).replace(/;\n$/,'').replace(/\}$/,',"pilih":'+JSON.stringify(pilih)+'};\n');
 }
 
 $('dl').onclick=()=>{
@@ -148,11 +188,12 @@ $('pub').onclick=async()=>{
     msg('Membuat versi baru…');
     const d=await api('sites/'+encodeURIComponent(site)+'/deploys',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({files:map,title:'Update stok NiPOS '+new Date().toLocaleString('id-ID')})});
     if((d.required||[]).includes(h)){msg('Mengunggah stok…');await api('deploys/'+d.id+'/files/stok.js',{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body})}
-    for(let i=0;i<30;i++){const s=await api('deploys/'+d.id);if(s.state==='ready'){msg('Berhasil. Katalog sudah memakai stok terbaru.','ok');for(const k in baru){lama.toko[k]=baru[k].stok;delete baru[k]}lama.diperbarui=new Date().toISOString();show();return}if(s.state==='error')throw new Error(s.error_message||'deploy gagal');await new Promise(r=>setTimeout(r,2000))}
+    for(let i=0;i<30;i++){const s=await api('deploys/'+d.id);if(s.state==='ready'){msg('Berhasil. Katalog sudah memakai stok terbaru.','ok');lama.reguler=regGabung();lama.pilih={...pilih};for(const k in baru){lama.toko[k]=baru[k].stok;delete baru[k]}lama.diperbarui=new Date().toISOString();show();return}if(s.state==='error')throw new Error(s.error_message||'deploy gagal');await new Promise(r=>setTimeout(r,2000))}
     msg('Masih diproses Netlify. Cek lagi katalog beberapa menit lagi.','ok');
   }catch(err){msg('Gagal terbit: '+err.message+'. Pakai Unduh stok.js sebagai cadangan.','err')}
   finally{$('pub').disabled=!Object.keys(baru).length}
 };
+fotoShow();
 }
 </script>
 </body>

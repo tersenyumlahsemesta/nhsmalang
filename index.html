@@ -592,6 +592,7 @@ footer{padding:56px 0 110px}
 .mode button{position:relative;flex:1;min-width:0;border:0;padding:0;border-radius:26px;overflow:hidden;cursor:pointer;color:#fff;text-align:start;background:#1d1219;transition:flex .6s cubic-bezier(.3,1.2,.4,1),box-shadow .4s;box-shadow:0 0 0 1px var(--line)}
 .mode button[aria-pressed=true]{flex:2.3;box-shadow:0 24px 50px -18px #d0367a88,0 0 0 3px #fff,0 0 0 5px #d0367a}
 [data-mode=reguler] .mode button[aria-pressed=true]{box-shadow:0 24px 50px -18px #1f8a7a88,0 0 0 3px #fff,0 0 0 5px #1f8a7a}
+.mode-g{position:absolute;inset:0;width:100%;height:100%;background:radial-gradient(circle at 80% 20%,#f3c27a,transparent 45%),linear-gradient(135deg,#b7792f,#5a3514)}.badge.gd{background:#8a5a1f;color:#fff}[data-mode=gudang] .mode button[aria-pressed=true]{box-shadow:0 24px 50px -18px #b7792f88,0 0 0 3px #fff,0 0 0 5px #b7792f}
 .mode img,.mode-r{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%;transition:transform .8s,filter .5s}
 .mode-r{background:radial-gradient(circle at 80% 20%,#7fd1c3,transparent 45%),linear-gradient(135deg,#2a9d8f,#174f57)}
 .mode-r::after{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cpath d='M40 6L74 40 40 74 6 40Z' fill='none' stroke='%23fff' stroke-opacity='.12' stroke-width='1.3'/%3E%3C/svg%3E") 0 0/80px}
@@ -652,7 +653,7 @@ footer{padding:56px 0 110px}
   </div>
 </header>
 <section class="rls"><div class="cine" id="cine" aria-label="Galeri koleksi, geser untuk melihat"><div id="bento"></div></div></section>
-<div class="wrap"><div class="mode" id="mode" role="group" aria-label="Pilih koleksi"><button data-m="rayya" aria-pressed="true"><img src="img/ANADIA/FAWN/ANADIA-FAWN.jpg" alt=""><span><small>Koleksi lebaran</small><b>Rayya Series</b><em>Sarimbit sekeluarga · 17 series</em></span></button><button data-m="reguler" aria-pressed="false"><i class="mode-r"></i><span><small>Sepanjang tahun</small><b>Reguler</b><em>Gamis, koko, hijab · seri Lite</em></span></button></div></div>
+<div class="wrap"><div class="mode" id="mode" role="group" aria-label="Pilih koleksi"><button data-m="rayya" aria-pressed="true"><img src="img/ANADIA/FAWN/ANADIA-FAWN.jpg" alt=""><span><small>Koleksi lebaran</small><b>Rayya Series</b><em>Sarimbit sekeluarga · 17 series</em></span></button><button data-m="reguler" aria-pressed="false"><i class="mode-r"></i><span><small>Sepanjang tahun</small><b>Reguler</b><em>Gamis, koko, hijab · seri Lite</em></span></button><button data-m="gudang" aria-pressed="false" hidden><i class="mode-g"></i><span><small>Dikirim dari gudang</small><b>Ready Gudang</b><em>Semua produk ready di gudang Nibras</em></span></button></div></div>
 <nav id="nav"><div class="wrap chips" id="chips"></div></nav>
 <main class="wrap" id="list"></main>
 <dialog id="dlg"></dialog>
@@ -666,6 +667,7 @@ footer{padding:56px 0 110px}
 <script src="data.js"></script>
 <script src="data2.js"></script>
 <script src="stok.js"></script>
+<script src="gudang.js"></script>
 <script src="app.js"></script>
 <script src="demo.js"></script>
 <script src="reel.js"></script>

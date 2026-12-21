@@ -10,14 +10,39 @@ const JENIS=[ // urutan penting: yang lebih panjang dulu
 ];
 const rata=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9+]+/g,' ').trim();
 
-function bacaStok(rows,SERIES){
-  const out={stok:{},harga:{},cocok:0,qty:0,tanpaFoto:{},tidakCocok:{},bukanKatalog:0};
+// Kode produk GON dari barcode NiPOS: BCG10216A05 -> BCG102, B2401AA71301202 -> BAA713, K15AE08003300 -> KAE080
+function pidDari(b){b=String(b||'').trim().toUpperCase();let m=b.match(/^([A-Z]{3}\d{3})/);if(m)return m[1];m=b.match(/^([A-Z])\d{2,4}([A-Z]{2}\d{3})/);return m?m[1]+m[2]:''}
+const slug=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const UKURAN=/^(XXS|XS|S|M|L|XL|XXL|[2-9]XL|[LP]\d{1,2}\+?|\d{1,2})$/;
+// Barang reguler: nama NiPOS = <nama produk GON> <WARNA> <UKURAN>
+function pecahReguler(nama,gNama){
+  let w=nama.split(' '),size='ALL SIZE';
+  if(w.slice(-2).join(' ')==='ALL SIZE')w=w.slice(0,-2);
+  else if(w.length>1&&UKURAN.test(w[w.length-1]))size=w.pop();
+  else if(w.length>3&&w[w.length-3]==='UMUR'&&/^\d+$/.test(w[w.length-1])){const b=w.pop(),x=w.pop();w.pop();size='UMUR '+x+'-'+b}
+  else if(w.length>2&&w[w.length-2]==='UMUR'){size='UMUR '+w.pop();w.pop()}
+  // kata pertama = nama seri; kata berikutnya yang juga ada di nama produk GON dilewati, sisanya = warna
+  const g=new Set([...rata(gNama).split(' '),'GAMIS','KOKO','ANAK','DEWASA','PANJANG','PENDEK','KHIMAR','SCARF','SCARVES','SQUARE','PASHMINA','BERGO','TUNIK','SERIES']);let i=1;while(i<w.length-1&&g.has(w[i]))i++;
+  const warna=w.slice(i).join(' ')||'-';
+  return {warna,size};
+}
+const keyReg=(pid,warna)=>'reg-'+pid.toLowerCase()+'-'+slug(warna);
+
+function bacaStok(rows,SERIES,GON){
+  const out={stok:{},harga:{},cocok:0,qty:0,tanpaFoto:{},tidakCocok:{},bukanKatalog:0,reguler:{},regCocok:0,regQty:0,tanpaGon:{}};
   const ser=Object.fromEntries(SERIES.map(s=>[s.nama,s]));
   for(const r of rows){
     const nama=rata(r.nama),qty=Math.max(0,Math.round(+r.qty||0));
     if(!nama||!qty)continue;
     const w=nama.split(' '),s=ser[w[0]];
-    if(!s){out.bukanKatalog++;continue}
+    if(!s){
+      const pid=pidDari(r.barcode),g=GON&&GON[pid];
+      if(!g){out.bukanKatalog++;const k=nama.split(' ').slice(0,3).join(' ');out.tanpaGon[k]=(out.tanpaGon[k]||0)+qty;continue}
+      const {warna,size}=pecahReguler(nama,g.n);
+      const p=out.reguler[pid]||(out.reguler[pid]={n:g.n,w:{}});
+      const hw=p.w[warna]||(p.w[warna]={});if(+r.harga)hw[size]=+r.harga;else if(!(size in hw))hw[size]=0;
+      const key=keyReg(pid,warna)+'|'+size;out.stok[key]=(out.stok[key]||0)+qty;
+      out.regCocok++;out.regQty+=qty;continue}
     const size=w[w.length-1];let rest=w.slice(1,-1).join(' ');
     const j=JENIS.find(([t])=>rest===t||rest.startsWith(t+' '));
     if(!j){out.tidakCocok[nama]=(out.tidakCocok[nama]||0)+qty;continue}
@@ -46,11 +71,12 @@ function barisDariSheet(aoa){
   return aoa.slice(1).map(r=>({barcode:r[iB],nama:r[iN],qty:r[iQ],harga:iH<0?0:r[iH]}));
 }
 
-function tulisStokJs(toko,waktu){
+// reguler: {pid:{n,w:{WARNA:{UKURAN:harga}}}}, foto: {'PID|WARNA': nama file foto GON pilihan admin}
+function tulisStokJs(toko,waktu,reguler,foto){
   return '// Dibuat otomatis dari export NiPOS lewat halaman admin. Jangan diubah manual.\n'+
-    'const STOK = '+JSON.stringify({diperbarui:waktu,toko})+';\n';
+    'const STOK = '+JSON.stringify({diperbarui:waktu,toko,reguler:reguler||{},foto:foto||{}})+';\n';
 }
 
-const api={bacaStok,barisDariSheet,tulisStokJs};
+const api={bacaStok,barisDariSheet,tulisStokJs,pidDari,pecahReguler,keyReg};
 if(typeof module!=='undefined')module.exports=api;else root.StokParse=api;
 })(this);
