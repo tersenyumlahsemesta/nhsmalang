@@ -84,11 +84,14 @@ const CAMPAIGN = [
 // Masih CONTOH: nama, harga dan warna di bawah ini belum data asli toko. Ganti dengan stok toko.
 // foto: path foto per warna, misal "img/REGULER/GAMIS-LITE-MOCCA.jpg". Kosongkan untuk gambar sementara.
 const KATEGORI_REG = [
-  { id: "r-gamis", nama: "Gamis" },
+  { id: "r-gamis", nama: "Gamis & Tunik" },
   { id: "r-koko", nama: "Koko" },
   { id: "r-hijab", nama: "Hijab" },
   { id: "r-anak", nama: "Anak" },
   { id: "r-couple", nama: "Couple" },
+  { id: "r-atasan", nama: "Atasan & Bawahan" },
+  { id: "r-ibadah", nama: "Mukena & Ibadah" },
+  { id: "r-lain", nama: "Lainnya" },
 ];
 const REGULER = [
   // Isi produk reguler di sini. Contoh format ada di versi preview.

@@ -43,9 +43,33 @@ for(const s of SERIES)for(const w of s.warna)for(let [c,d] of [['',{kat:''}],...
 const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const tmp=(n,w)=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="750"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${w.hex}"/><stop offset="1" stop-color="#1d1219"/></linearGradient></defs><rect width="600" height="750" fill="url(#g)"/><text x="300" y="360" fill="#fff" font-family="Georgia,serif" font-size="44" text-anchor="middle">${n.replace(/[<&]/g,'')}</text><text x="300" y="410" fill="#ffffffaa" font-family="sans-serif" font-size="22" text-anchor="middle">${w.nama} · foto menyusul</text></svg>`);
 const KREG=(typeof KATEGORI_REG!=='undefined'?KATEGORI_REG:[]).map(k=>({...k,kode:'R'}));
+// Barang reguler otomatis dari stok NiPOS (stok.js) + foto Gudang Online Nibras (dipilih di halaman admin)
+if(typeof STOK!=='undefined'&&STOK&&STOK.reguler&&typeof REGULER!=='undefined'){
+  const GIMG='https://nibras-web.sgp1.digitaloceanspaces.com/gudang-online-nibras-web/products/';
+  const HEX={BLACK:'#1f1d1d',HITAM:'#1f1d1d',ASWAD:'#1f1d1d',WHITE:'#f1ede6',PUTIH:'#f1ede6',IVORY:'#efe6d2',CREAM:'#eadcc0',VANILLA:'#efe2c4',BEIGE:'#d6c3a5',LATTE:'#c8ad8d',NUDE:'#d9b9a0',SAND:'#d8c3a0',KHAKI:'#b9a77f',TAUPE:'#9b8a7c',MOCHA:'#7b5e4f',COFFEE:'#5e4332',BROWN:'#7a5236',COKLAT:'#7a5236',CHOCOLATE:'#5a3a2a',TAN:'#b48a68',CAMEL:'#b0875a',TERRACOTTA:'#b5604a',RUST:'#a4513a',MAROON:'#6e2433',BURGUNDY:'#6d2234',WINE:'#6a2238',MERAH:'#b3261e',RED:'#b3261e',ROSE:'#c98a93',PINK:'#e3a5b5',BLUSH:'#e5b9b5',PEACH:'#f0bfa0',CORAL:'#e9806e',ORANGE:'#e08a3c',MUSTARD:'#c99a2e',KUNING:'#e6c34a',YELLOW:'#e6c34a',BUTTER:'#efdf9c',GOLD:'#c9a24a',OLIVE:'#7d7a4f',ARMY:'#5b5e3c',SAGE:'#9caf94',MINT:'#a8d5c2',GREEN:'#3f7a55',HIJAU:'#3f7a55',EMERALD:'#1f6b55',TOSCA:'#2b9a8f',TEAL:'#2a7a7a',TURQUOISE:'#3aa6a0',BLUE:'#4a6fa5',BIRU:'#4a6fa5',NAVY:'#22304f',DENIM:'#4f6b8a',COBALT:'#2f4f9e',INDIGO:'#3c3f7a',SKY:'#9ec4e0',LILAC:'#b7a3c9',LAVENDER:'#b3a3cf',PURPLE:'#6f4b8b',UNGU:'#6f4b8b',VIOLET:'#7a4fa0',PLUM:'#6e3a55',MAUVE:'#a88895',ORCHID:'#b07aa8',GREY:'#8c8c90',GRAY:'#8c8c90',ABU:'#8c8c90',SILVER:'#b9b9be',CHARCOAL:'#3e3f44',MISTY:'#b9b4c4',DUSTY:'#b59aa0',HAZELNUT:'#9b7653',ANTLER:'#a58b73',MAHOGANY:'#6b3428',GRAPE:'#5e3a6e',TARO:'#a99bc0'};
+  const hexOf=w=>{const t=String(w).toUpperCase().split(/[^A-Z]+/).filter(Boolean);for(let i=t.length-1;i>=0;i--)if(HEX[t[i]])return HEX[t[i]];return '#9c8f95'};
+  const tc=t=>String(t).toLowerCase().replace(/(^|[\s(-])(\S)/g,(m,x,y)=>x+y.toUpperCase());
+  const SZ=['XXS','XS','S','M','L','XL','XXL','3XL','4XL','5XL'];
+  const rank=s=>{const i=SZ.indexOf(s);if(i>=0)return i;const m=s.match(/^([LP])(\d+)(\+?)$/);if(m)return 20+(+m[2])*2+(m[3]?1:0);const u=s.match(/UMUR (\d+)/);return u?60+ +u[1]:90};
+  const katOf=(n,pid,k)=>{n=n.toUpperCase();k=k||'';
+    if(k==='atasan'||k==='bawahan')return 'r-atasan';if(k==='ibadah'||/MUKENA|PRAYER/.test(n))return 'r-ibadah';if(k==='aksesoris')return 'r-lain';
+    if(k==='hijab'||/SCARF|SCARVES|SQUARE|PASHMINA|KHIMAR|HIJAB|BERGO|CIPUT|MANSET/.test(n))return 'r-hijab';
+    if(/COUPLE/.test(n))return 'r-couple';if(/ANAK|\bKIDS?\b/.test(n)||k==='anak')return 'r-anak';
+    if(/KOKO|THOBE|SARUNG|SAROENG|KURTA|KEMEJA/.test(n)||k==='koko')return 'r-koko';if(/GAMIS|TUNIK|DRESS|ABAYA/.test(n)||k==='gamis')return 'r-gamis';
+    if(/ROK|CELANA|KULOT|PANTS|JOGGER|ATASAN|BLOUSE|OUTER/.test(n))return 'r-atasan';if(/^K/.test(pid))return 'r-hijab';return 'r-lain'};
+  if(!KREG.some(k=>k.id==='r-lain'))KREG.push({id:'r-lain',nama:'Lainnya',kode:'R'});
+  for(const [pid,g] of Object.entries(STOK.reguler)){
+    const warna=Object.keys(g.w).filter(w=>STOK.foto&&STOK.foto[pid+'|'+w]);if(!warna.length)continue;
+    const hm={};for(const w of warna)for(const [u,h] of Object.entries(g.w[w]))hm[u]=Math.max(hm[u]||0,h);
+    const harga=Object.entries(hm).sort((x,y)=>rank(x[0])-rank(y[0]));if(!harga.some(h=>h[1]))continue;
+    for(const h of harga)if(!h[1])h[1]=Math.max(...harga.map(x=>x[1]));
+    REGULER.push({id:pid,nama:tc(g.n),kat:katOf(g.n,pid,g.k),lite:/\bLITE\b/i.test(g.n),bahan:g.b||'',detail:'',harga,
+      warna:warna.map(w=>({nama:w==='-'?'Satu warna':tc(w),kode:w,hex:hexOf(w),foto:GIMG+pid+'/'+encodeURIComponent(STOK.foto[pid+'|'+w])}))});
+  }
+}
 for(const r of (typeof REGULER!=='undefined'?REGULER:[])){
-  const s={nama:'REG-'+slug(r.nama),koleksi:r.lite?'Reguler · Lite':'Reguler'},k=KREG.find(x=>x.id===r.kat);if(!k)continue;
-  for(const w of r.warna)P.push({id:'reg-'+slug(r.nama)+'-'+slug(w.nama),r:true,c:'R',s,w,k,l:r.lite?'lt':'rg',
+  const s={nama:'REG-'+slug(r.id||r.nama),koleksi:r.lite?'Reguler · Lite':'Reguler'},k=KREG.find(x=>x.id===r.kat);if(!k)continue;
+  for(const w of r.warna)P.push({id:'reg-'+slug(r.id||r.nama)+'-'+slug(w.kode||w.nama),r:true,c:'R',s,w,k,l:r.lite?'lt':'rg',
     d:{nama:r.nama,harga:r.harga,bahan:r.bahan,detail:r.detail||''},nama:r.nama,img:w.foto||tmp(r.nama,w),sc:'',min:Math.min(...r.harga.map(h=>h[1]))});
 }
 const byId=Object.fromEntries(P.map(p=>[p.id,p]));
@@ -62,14 +86,14 @@ if(!TOKO[ti])ti=0;
 const STK=typeof STOK!=='undefined'&&STOK&&STOK.toko&&Object.keys(STOK.toko).length?STOK:null;
 const HABIS_TAMPIL=typeof STOK_TAMPIL_HABIS!=='undefined'&&STOK_TAMPIL_HABIS;
 const perToko=(p,u)=>TOKO.map(t=>[t,(STK.toko[t.kode]||{})[p.id+'|'+u]||0]).filter(x=>x[1]>0); // [[toko, qty]]
-const sisa=(p,u)=>!STK||p.r?99:perToko(p,u).reduce((a,x)=>a+x[1],0);
+const sisa=(p,u)=>!STK||(p.r&&!STK.reguler)?99:perToko(p,u).reduce((a,x)=>a+x[1],0);
 const famOf=p=>P.filter(x=>x.s===p.s&&x.w===p.w&&x.k.kode&&(!p.d.isi||p.d.isi.includes(x.k.kode)));
-const ada=p=>!STK||p.r||(p.k.kode?(p.d.harga||[]).some(h=>sisa(p,h[0])>0):famOf(p).some(ada));
+const ada=p=>!STK||(p.r&&!STK.reguler)||(p.k.kode?(p.d.harga||[]).some(h=>sisa(p,h[0])>0):famOf(p).some(ada));
 const tampil=p=>HABIS_TAMPIL||ada(p);
 const tn=t=>t.nama.replace(MERK,'').trim();
 const tgl=s=>{try{return new Date(s).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})}catch(e){return ''}};
 // Toko yang punya stok: untuk satu ukuran, atau untuk produk (semua ukuran / anggota keluarga)
-const readyDi=(p,u)=>{if(!STK||p.r)return '';const m=new Map;
+const readyDi=(p,u)=>{if(!STK||(p.r&&!STK.reguler))return '';const m=new Map;
   for(const x of p.k.kode?[p]:famOf(p))for(const h of (u?[[u]]:x.d.harga||[]))for(const [t,n] of perToko(x,h[0]))m.set(t,(m.get(t)||0)+n);
   return [...m].map(([t,n])=>u?tn(t)+' '+n+' pcs':tn(t)).join(' · ')};
 const tel=w=>'+'+w.slice(0,2)+' '+w.slice(2,5)+'-'+w.slice(5,9)+'-'+w.slice(9);
@@ -147,8 +171,8 @@ function render(){
   document.body.dataset.mode=mode;$('mode').querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
   if(mode==='reguler')return renderR();
   const G=q?(ps=>ps):grp; // saat mencari: tampilkan semua varian warna
-  const ok=p=>!p.r&&tampil(p)&&(!curS||p.s.nama===curS)&&(!q||(p.nama+' '+p.w.nama+' '+(p.l==='pr'?'prive':'essentials')).toLowerCase().includes(q));
-  $('stories').innerHTML=[['','Semua',fam[0]],...SERIES.filter(s=>s.nama===curS||P.some(p=>p.s===s&&tampil(p))).map(s=>[s.nama,cap(s.nama),fam.find(p=>p.s===s)])].map(([v,n,p])=>`<button class="st" data-s="${esc(v)}" aria-pressed="${v===curS}"><span class="ring"><div>${p?`<img src="${esc(p.img)}" alt="" loading="lazy">`:''}</div></span>${esc(n)}</button>`).join('');
+  const ok=p=>!p.r&&(tampil(p)||(curS&&p.s.nama===curS))&&(!curS||p.s.nama===curS)&&(!q||(p.nama+' '+p.w.nama+' '+(p.l==='pr'?'prive':'essentials')).toLowerCase().includes(q));
+  $('stories').innerHTML=[['','Semua',fam[0]],...SERIES.map(s=>[s.nama,cap(s.nama),fam.find(p=>p.s===s)])].map(([v,n,p])=>`<button class="st" data-s="${esc(v)}" aria-pressed="${v===curS}"><span class="ring"><div>${p?`<img src="${esc(p.img)}" alt="" loading="lazy">`:''}</div></span>${esc(n)}</button>`).join('');
   $('chips').innerHTML=cats.map(c=>{const n=G(P.filter(p=>ok(p)&&(c.id==='semua'||p.k.id===c.id))).length;return `<a class="chip" href="#${c.id==='semua'&&curS?'seri-'+curS.toLowerCase():c.id}" aria-current="${c.id===cur}">${esc(c.nama)} <small>${n}</small></a>`}).join('');
   const show=cur==='semua'?KATEGORI:KATEGORI.filter(k=>k.id===cur);
   const look=curS&&cur==='semua'?G(P.filter(ok)).sort((a,b)=>KATEGORI.indexOf(a.k)-KATEGORI.indexOf(b.k)):null;
@@ -161,13 +185,13 @@ function render(){
 }
 
 function renderR(){
-  const ok=p=>p.r&&(!q||(p.nama+' '+p.w.nama+' '+p.k.nama+(p.l==='lt'?' lite hemat':'')).toLowerCase().includes(q));
+  const ok=p=>p.r&&tampil(p)&&(!q||(p.nama+' '+p.w.nama+' '+p.k.nama+(p.l==='lt'?' lite hemat':'')).toLowerCase().includes(q));
   const inC=(p,c)=>c.id==='reguler'||(c.id==='r-lite'?p.l==='lt':p.k.id===c.id);
   $('stories').innerHTML='';
-  $('chips').innerHTML=catsR.map(c=>`<a class="chip" href="#${c.id}" aria-current="${c.id===cur}">${esc(c.nama)} <small>${(q?(ps=>ps):grp)(P.filter(p=>ok(p)&&inC(p,c))).length}</small></a>`).join('');
+  $('chips').innerHTML=catsR.map(c=>{const n=(q?(ps=>ps):grp)(P.filter(p=>ok(p)&&inC(p,c))).length;return n||c.id==='reguler'||c.id===cur?`<a class="chip" href="#${c.id}" aria-current="${c.id===cur}">${esc(c.nama)} <small>${n}</small></a>`:''}).join('');
   const c=catsR.find(x=>x.id===cur)||catsR[0];
   const ps=(q?(ps=>ps):grp)(P.filter(p=>ok(p)&&inC(p,c))).sort((a,b)=>a.min-b.min);
-  $('list').innerHTML=`<div class="rban"><div><span class="badge lt">REGULER</span><h2>Belanja harian, <em>harga bersahabat</em></h2><p>Gamis, koko, hijab dan baju anak, termasuk seri Lite. Urut dari harga termurah.</p></div><small>Produk di bawah masih contoh. Data asli toko menyusul.</small></div>`+(ps.length?`<div class="grid">${ps.map(card).join('')}</div>`:'<p class="empty">Produk tidak ditemukan. Coba kata lain atau pilih Semua.</p>');
+  $('list').innerHTML=`<div class="rban"><div><span class="badge lt">REGULER</span><h2>Belanja harian, <em>harga bersahabat</em></h2><p>Gamis, koko, hijab dan baju anak, termasuk seri Lite. Urut dari harga termurah.</p></div><small>${STK&&STK.reguler?'Stok gabungan semua toko · update '+esc(tgl(STK.diperbarui)):'Produk di bawah masih contoh. Data asli toko menyusul.'}</small></div>`+(ps.length?`<div class="grid">${ps.map(card).join('')}</div>`:'<p class="empty">Produk tidak ditemukan. Coba kata lain atau pilih Semua.</p>');
 }
 
 /* ---------- Detail produk ---------- */
@@ -179,12 +203,12 @@ function open(p){
   const st=ds={key,n:keep?.n||1,sel:keep?.sel&&sizes.find(h=>h[0]===keep.sel[0]&&sisa(p,h[0])>0)||null,
     fam:set.map(x=>{const o=keep?.fam.find(f=>f.c===x.c),h=o?.sel&&(x.d.harga||[]).find(h=>h[0]===o.sel[0]&&sisa(x,h[0])>0);return{x,c:x.c,sel:h||null,n:h?o.n:0}})};
   const scs=[...new Set((set.length?set:[p]).map(x=>x.sc).filter(Boolean))];
-  const szb=(hs,on,x)=>hs.map((h,j)=>{const n=sisa(x,h[0]);return `<button data-j="${j}" aria-pressed="${h===on&&n>0}"${n>0?'':' disabled title="Habis"'}>${esc(h[0])}${!STK||x.r?'':n<=0?'<small>habis</small>':`<small>stok ${n}</small>`}</button>`}).join('');
+  const szb=(hs,on,x)=>hs.map((h,j)=>{const n=sisa(x,h[0]);return `<button data-j="${j}" aria-pressed="${h===on&&n>0}"${n>0?'':' disabled title="Habis"'}>${esc(h[0])}${!STK||(x.r&&!STK.reguler)?'':n<=0?'<small>habis</small>':`<small>stok ${n}</small>`}</button>`}).join('');
   const famRow=(f,i)=>{const x=f.x;return `<div class="fr"><button class="hit" data-id="${x.id}" aria-label="Lihat ${esc(x.nama)}">${ph(x)}</button><div><h4>${esc(x.d.nama||x.k.nama)}${ROLE[x.k.kode]?` <small>· ${ROLE[x.k.kode]}</small>`:''}</h4><div class="sz" data-f="${i}">${szb(x.d.harga||[],f.sel,x)}</div><div class="frb"><span class="qty"><button data-fq="${i}" data-d="-1" aria-label="Kurangi">−</button><b id="fn${i}">${f.n}</b><button data-fq="${i}" data-d="1" aria-label="Tambah">+</button></span><span class="mu b" id="fp${i}"></span></div><div class="frr" id="fr${i}"></div></div></div>`};
   $('dlg').innerHTML=`<button class="x" aria-label="Tutup" id="cls">×</button><div class="dt">${ph(p)}<div class="info">
     <div><div class="lbl">${badge(p)} ${p.r?esc(p.k.nama)+' · '+esc(p.s.koleksi):esc(cap(p.s.nama))+' · '+esc(p.s.koleksi)}</div><h2>${(n=>{const w=n.split(" ");return w.length>1?esc(w.slice(0,-1).join(" "))+" <em>"+esc(w.at(-1))+"</em>":"<em>"+esc(n)+"</em>"})(p.d.nama||p.k.nama)}</h2></div>
     ${p.min?`<div class="big">${was(p.min)}<span id="harga">${(sizes.some(h=>h[1]!==p.min)?'Mulai ':'')+rp(net(p.min))}</span></div>${mbr()}`:''}
-    ${STK&&!p.r?`<div class="stk${ada(p)?'':' no'}" id="stk">${ada(p)?'Ready di '+esc(readyDi(p)):'Stok sedang habis. Chat toko untuk pesan.'}</div>`:''}
+    ${STK&&(!p.r||STK.reguler)?`<div class="stk${ada(p)?'':' no'}" id="stk">${ada(p)?'Ready di '+esc(readyDi(p)):'Stok sedang habis. Chat toko untuk pesan.'}</div>`:''}
     <div><div class="lbl">Warna · ${esc(p.w.nama)}</div><div class="sw">${same(p).map(x=>`<button data-sw="${x.id}" aria-pressed="${x===p}"><i style="background:${x.w.hex}"></i>${esc(x.w.nama)}</button>`).join('')}</div></div>
     ${set.length?`<div><div class="lbl">Pilih ukuran tiap anggota keluarga. Yang tidak dipilih tidak ikut dipesan.</div><div class="fam">${st.fam.map(famRow).join('')}</div></div>${mbr()}<div class="tot"><span>Total sekeluarga</span><b id="tot">Rp0</b></div>`
       :sizes.length?`<div><div class="lbl">Pilih ukuran</div><div class="sz" id="sz">${szb(sizes,st.sel,p)}</div></div><div><div class="lbl">Jumlah</div><span class="qty"><button data-n="-1" aria-label="Kurangi">−</button><b id="n0">1</b><button data-n="1" aria-label="Tambah">+</button></span></div>`:''}
