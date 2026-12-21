@@ -44,3 +44,4 @@ BARANG REGULER (selain series Rayya 2027)
   GON, lalu ganti file gudang.js di GitHub.
 - Sebagian warna yang foto GON-nya tidak diberi nama warna, fotonya ditebak
   berurutan. Kalau ada yang salah, kabari nama produk + warnanya.
+.
