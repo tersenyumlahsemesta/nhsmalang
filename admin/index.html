@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Admin Stok · Nibras House</title>
+<style>
+:root{--ink:#1d1219;--bg:#fbf7f4;--line:#e6dcd6;--acc:#d0367a;--ok:#1f8a5a;--err:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:640px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:24px;margin:8px 0 4px}h2{font-size:18px;margin:28px 0 8px}
+p{margin:6px 0}.mu{opacity:.7;font-size:14px}
+.box{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
+.drop{display:block;border:2px dashed var(--line);border-radius:18px;padding:22px;text-align:center;cursor:pointer;background:#fff}
+.drop b{display:block;font-size:17px}
+input[type=file]{display:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:999px;border:0;background:var(--ink);color:#fff;font-weight:700;font-size:15px;cursor:pointer;margin:6px 6px 0 0}
+.btn.ol{background:none;color:var(--ink);border:1px solid var(--ink)}
+.btn.acc{background:var(--acc)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.tag{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:#eee}
+.tag.ok{background:#dff3e8;color:var(--ok)}.tag.old{background:#f3eadf;color:#8a5a1f}
+select,input[type=text],input[type=password]{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:15px;background:#fff}
+label.f{display:block;margin:10px 0 4px;font-weight:600;font-size:14px}
+details summary{cursor:pointer;font-weight:600}
+ul{margin:6px 0;padding-left:20px}li{font-size:14px}
+#msg{font-weight:600}#msg.err{color:var(--err)}#msg.ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<main>
+<h1>Update stok katalog</h1>
+<p class="mu">Unggah file export <b>Master Item</b> dari NiPOS. Stok semua toko digabung: produk tampil kalau ada stok di salah satu toko, tiap ukuran menunjukkan total stok dan toko mana yang ready.</p>
+
+<div class="box" id="now"></div>
+
+<h2>1. Pilih file export NiPOS</h2>
+<label class="drop" for="file"><b>Ketuk untuk pilih file</b><span class="mu">Boleh beberapa file sekaligus (.xlsx). Nama file yang berisi SWJ atau SBS dikenali otomatis.</span></label>
+<input type="file" id="file" accept=".xlsx,.xls,.csv" multiple>
+<div id="files"></div>
+
+<h2>2. Cek hasil</h2>
+<div id="hasil" class="box mu">Belum ada file.</div>
+
+<h2>3. Terbitkan</h2>
+<div class="box">
+  <button class="btn acc" id="pub" disabled>Terbitkan ke katalog</button>
+  <button class="btn ol" id="dl" disabled>Unduh stok.js</button>
+  <p id="msg" role="status"></p>
+  <details style="margin-top:10px"><summary>Pengaturan Netlify (sekali saja per HP)</summary>
+    <p class="mu">Supaya tombol Terbitkan bisa langsung memperbarui katalog, isi nama situs dan token akses Netlify. Token dibuat di Netlify: User settings &gt; Applications &gt; Personal access tokens &gt; New access token. Token hanya disimpan di HP ini.</p>
+    <label class="f" for="site">Nama situs</label><input type="text" id="site" placeholder="nhsmalang.netlify.app" autocomplete="off">
+    <label class="f" for="tok">Token akses</label><input type="password" id="tok" placeholder="nfp_..." autocomplete="off">
+    <button class="btn ol" id="save">Simpan pengaturan</button>
+    <p class="mu">Tanpa token: tekan <b>Unduh stok.js</b>, taruh file itu di folder katalog (gantikan yang lama), lalu seret folder ke Netlify seperti biasa.</p>
+  </details>
+</div>
+</main>
+<script src="../data.js"></script>
+<script src="../data2.js"></script>
+<script src="../stok.js"></script>
+<script src="xlsx.min.js"></script>
+<script src="stokparse.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const nm=t=>t.nama.replace(MERK,'').trim();
+const tgl=s=>{try{return new Date(s).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'})}catch(e){return s}};
+const lama=typeof STOK!=='undefined'&&STOK&&STOK.toko?STOK:{toko:{}};
+const baru={}; // kode toko -> {stok, rep, file}
+const ls=(k,v)=>{try{if(v===undefined)return localStorage[k]||'';localStorage[k]=v}catch(e){return ''}};
+$('site').value=ls('nb_site')||(location.hostname.endsWith('.netlify.app')?location.hostname:'');
+$('tok').value=ls('nb_tok');
+$('save').onclick=()=>{ls('nb_site',$('site').value.trim());ls('nb_tok',$('tok').value.trim());msg('Pengaturan disimpan di HP ini.','ok')};
+const msg=(t,c)=>{$('msg').textContent=t;$('msg').className=c||''};
+
+function now(){
+  $('now').innerHTML='<b>Stok yang tampil sekarang</b>'+TOKO.map(t=>{const s=lama.toko[t.kode],b=baru[t.kode];
+    const n=o=>Object.values(o).reduce((a,x)=>a+x,0);
+    return `<div class="row"><span>${esc(nm(t))}</span><span>${b?`<span class="tag ok">baru: ${n(b.stok)} pcs</span>`:s?`<span class="tag old">${n(s)} pcs</span>`:'<span class="tag">belum ada data</span>'}</span></div>`}).join('')+
+    (lama.diperbarui?`<p class="mu">Terakhir diperbarui ${esc(tgl(lama.diperbarui))}</p>`:'');
+}
+now();
+
+function tebak(nama){const u=nama.toUpperCase();const t=TOKO.find(t=>t.kode&&new RegExp('(^|[^A-Z])'+t.kode+'([^A-Z]|$)').test(u));return t?t.kode:''}
+
+$('file').addEventListener('change',async e=>{
+  for(const f of e.target.files){
+    try{
+      const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+      const aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
+      const rows=StokParse.barisDariSheet(aoa);
+      const r=StokParse.bacaStok(rows,SERIES);
+      let k=tebak(f.name);
+      if(!k){k=prompt('File "'+f.name+'" untuk toko mana? Ketik kodenya: '+TOKO.map(t=>t.kode+' = '+nm(t)).join(', '),'')||'';k=k.trim().toUpperCase()}
+      if(!TOKO.some(t=>t.kode===k)){msg('File '+f.name+' dilewati: toko tidak dikenali.','err');continue}
+      baru[k]={stok:r.stok,rep:r,file:f.name,baris:rows.length};
+    }catch(err){msg('Gagal membaca '+f.name+': '+err.message,'err')}
+  }
+  e.target.value='';show();
+});
+
+function show(){
+  now();
+  const ks=Object.keys(baru);
+  $('pub').disabled=$('dl').disabled=!ks.length;
+  if(!ks.length){$('hasil').innerHTML='Belum ada file.';return}
+  $('hasil').className='box';
+  $('hasil').innerHTML=ks.map(k=>{const b=baru[k],r=b.rep,t=TOKO.find(t=>t.kode===k);
+    const prod=new Set(Object.keys(r.stok).map(x=>x.split('|')[0])).size;
+    const tf=Object.entries(r.tanpaFoto),tc=Object.entries(r.tidakCocok);
+    return `<p><b>${esc(nm(t))}</b> <span class="mu">· ${esc(b.file)}</span></p>
+    <ul><li><b>${prod}</b> produk katalog ada stok (${r.qty} pcs, ${r.cocok} baris)</li>
+    <li>${r.bukanKatalog} baris lain bukan series katalog (reguler, hijab, dll), tidak ditampilkan</li>
+    ${tf.length?`<li style="color:#8a5a1f"><b>${tf.length}</b> ada stok tapi belum ada foto di katalog:<ul>${tf.map(([n,q])=>`<li>${esc(n)} (${q} pcs)</li>`).join('')}</ul></li>`:''}
+    ${tc.length?`<li style="color:var(--err)"><b>${tc.length}</b> nama tidak dikenali, cek penulisan di NiPOS:<ul>${tc.slice(0,30).map(([n,q])=>`<li>${esc(n)} (${q} pcs)</li>`).join('')}</ul></li>`:''}
+    </ul>`}).join('');
+}
+
+function isi(){
+  const toko={...lama.toko};for(const k in baru)toko[k]=baru[k].stok;
+  return StokParse.tulisStokJs(toko,new Date().toISOString());
+}
+
+$('dl').onclick=()=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([isi()],{type:'text/javascript'}));a.download='stok.js';a.click();
+  msg('stok.js terunduh. Taruh di folder katalog lalu seret folder ke Netlify.','ok');
+};
+
+const sha1=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-1',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+$('pub').onclick=async()=>{
+  const site=(ls('nb_site')||$('site').value).trim(),tok=(ls('nb_tok')||$('tok').value).trim();
+  if(!site||!tok){msg('Isi dulu Pengaturan Netlify (nama situs dan token), atau pakai Unduh stok.js.','err');return}
+  const api=(p,o={})=>fetch('https://api.netlify.com/api/v1/'+p,{...o,headers:{Authorization:'Bearer '+tok,...(o.headers||{})}}).then(async r=>{if(!r.ok)throw new Error(r.status+' '+(await r.text()).slice(0,150));return r.json()});
+  $('pub').disabled=true;
+  try{
+    msg('Mengambil daftar file katalog yang sekarang…');
+    const files=await api('sites/'+encodeURIComponent(site)+'/files');
+    if(!Array.isArray(files)||files.length<20||!files.some(f=>f.path==='/index.html'))throw new Error('daftar file situs tidak lengkap, dibatalkan supaya katalog tidak rusak');
+    const body=isi(),h=await sha1(body),map={};
+    for(const f of files)map[f.path]=f.sha;
+    map['/stok.js']=h;
+    msg('Membuat versi baru…');
+    const d=await api('sites/'+encodeURIComponent(site)+'/deploys',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({files:map,title:'Update stok NiPOS '+new Date().toLocaleString('id-ID')})});
+    if((d.required||[]).includes(h)){msg('Mengunggah stok…');await api('deploys/'+d.id+'/files/stok.js',{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body})}
+    for(let i=0;i<30;i++){const s=await api('deploys/'+d.id);if(s.state==='ready'){msg('Berhasil. Katalog sudah memakai stok terbaru.','ok');for(const k in baru){lama.toko[k]=baru[k].stok;delete baru[k]}lama.diperbarui=new Date().toISOString();show();return}if(s.state==='error')throw new Error(s.error_message||'deploy gagal');await new Promise(r=>setTimeout(r,2000))}
+    msg('Masih diproses Netlify. Cek lagi katalog beberapa menit lagi.','ok');
+  }catch(err){msg('Gagal terbit: '+err.message+'. Pakai Unduh stok.js sebagai cadangan.','err')}
+  finally{$('pub').disabled=!Object.keys(baru).length}
+};
+}
+</script>
+</body>
+</html>
